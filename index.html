@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CubeForge 3D — Interactive Rubik's Cube</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <!-- Ambient radial glow behind the 3D scene -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <!-- Three.js WebGL Mount -->
+  <div id="canvas-container" aria-label="Interactive 3D Rubik's Cube"></div>
+
+  <!-- Confetti Particle Overlay -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Glassmorphism HUD Overlay -->
+  <div class="hud">
+    <!-- Top HUD Bar -->
+    <header class="hud-top">
+      <div class="glass-panel brand-group">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="brand-text">
+            <h1>CubeForge</h1>
+            <span id="status-badge" class="status-badge">Ready</span>
+          </div>
+        </div>
+
+        <div class="size-selector" role="group" aria-label="Cube difficulty size">
+          <button type="button" class="size-btn" data-size="2" aria-pressed="false">2×2</button>
+          <button type="button" class="size-btn active" data-size="3" aria-pressed="true">3×3</button>
+          <button type="button" class="size-btn" data-size="4" aria-pressed="false">4×4</button>
+        </div>
+      </div>
+
+      <div class="glass-panel stats-group">
+        <div class="stat-item">
+          <span class="stat-label">Moves</span>
+          <span id="move-counter" class="stat-value mono">0</span>
+        </div>
+        <div class="stat-divider" aria-hidden="true"></div>
+        <div class="stat-item">
+          <span class="stat-label">Time</span>
+          <span id="timer-display" class="stat-value mono">00:00.0</span>
+        </div>
+        <div class="stat-divider" aria-hidden="true"></div>
+        <div class="stat-item">
+          <span class="stat-label">
+            <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+              <path d="M4 22h16" />
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+            </svg>
+            Best
+          </span>
+          <span id="best-time-display" class="stat-value mono best-value">--:--.-</span>
+        </div>
+        <div class="stat-divider" aria-hidden="true"></div>
+        <button type="button" id="btn-mute" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound"
+          aria-pressed="false">
+          <svg id="icon-sound-on" class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="icon-sm hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast glass-panel" role="status" aria-live="polite"></div>
+
+    <!-- Bottom Controls & Hints -->
+    <footer class="hud-bottom">
+      <div class="controls-hint glass-panel">
+        <span class="hint-desktop">Drag face to twist • Drag background or Arrow keys to orbit • Scroll to zoom</span>
+        <span class="hint-mobile">Swipe face to twist • Drag background to orbit • Pinch to zoom</span>
+      </div>
+
+      <div class="glass-panel action-bar" role="toolbar" aria-label="Cube actions">
+        <button type="button" id="btn-scramble" class="action-btn primary">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="16 3 21 3 21 8" />
+            <line x1="4" y1="20" x2="21" y2="3" />
+            <polyline points="21 16 21 21 16 21" />
+            <line x1="15" y1="15" x2="21" y2="21" />
+            <line x1="4" y1="4" x2="9" y2="9" />
+          </svg>
+          <span>Scramble</span>
+        </button>
+
+        <button type="button" id="btn-undo" class="action-btn" disabled title="Undo last move (Ctrl+Z)">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7v6h6" />
+            <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+          </svg>
+          <span>Undo</span>
+        </button>
+
+        <button type="button" id="btn-hint" class="action-btn" title="Show & execute next solution step (H)">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path
+              d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+            <path d="M9 18h6" />
+            <path d="M10 22h4" />
+          </svg>
+          <span>Hint</span>
+        </button>
+
+        <button type="button" id="btn-solve" class="action-btn" title="Automatically solve remaining moves">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path
+              d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+          </svg>
+          <span id="btn-solve-label">Auto-Solve</span>
+        </button>
+
+        <button type="button" id="btn-reset" class="action-btn" title="Reset cube to solved state">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span>Reset</span>
+        </button>
+
+        <button type="button" id="btn-camera-reset" class="action-btn" title="Reset camera view (R)">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h6v6" />
+            <path d="M9 21H3v-6" />
+            <path d="M21 3l-7 7" />
+            <path d="M3 21l7-7" />
+          </svg>
+          <span>Camera</span>
+        </button>
+
+        <button type="button" id="btn-auto-orbit" class="action-btn" aria-pressed="false"
+          title="Toggle smooth 360° showcase orbit">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8" />
+            <path d="M3.6 15h16.8" />
+            <path d="M11.5 3a17 17 0 0 0 0 18" />
+            <path d="M12.5 3a17 17 0 0 1 0 18" />
+          </svg>
+          <span>360°</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Completion Modal -->
+  <div id="win-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="modal-card glass-panel">
+      <div class="modal-glow" aria-hidden="true"></div>
+      <div class="modal-badge" id="win-badge">Cube Solved!</div>
+      <h2 id="win-title">Brilliant Solve</h2>
+      <p id="win-subtitle" class="modal-subtitle">Every face aligned to perfection.</p>
+
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <span class="modal-stat-label">Time</span>
+          <span id="win-time" class="modal-stat-value mono">00:00.0</span>
+        </div>
+        <div class="modal-stat">
+          <span class="modal-stat-label">Moves</span>
+          <span id="win-moves" class="modal-stat-value mono">0</span>
+        </div>
+        <div class="modal-stat">
+          <span class="modal-stat-label">Mode</span>
+          <span id="win-mode" class="modal-stat-value mono">3×3</span>
+        </div>
+      </div>
+
+      <div id="win-record-banner" class="record-banner hidden">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+        <span>New Personal Best!</span>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-modal-scramble" class="action-btn primary">Scramble Again</button>
+        <button type="button" id="btn-modal-close" class="action-btn">Inspect Cube</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+
+</html>
